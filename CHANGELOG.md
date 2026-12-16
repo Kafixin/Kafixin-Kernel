@@ -3,20 +3,44 @@
 All notable changes to Kafixin Kernel are documented here. This project follows
 the upstream kernel's `4.19.325-cip137` base and its own `rN` release naming.
 
-## r2 — development
+## r2 — 2026-12-16
 
 ### Changed
 
 - `CONFIG_LOCALVERSION` is now `-perf-Kafixin-r2` and
   `CONFIG_LOCALVERSION_AUTO` is disabled, so `uname -r` reports a clean
   `4.19.325-cip137-st21-perf-Kafixin-r2` instead of the SCM
-  `-00016-g<sha>-dirty` suffix.
+  `-00016-g<sha>-dirty` suffix. CI exports an empty `LOCALVERSION` for the
+  kernel make steps so `scripts/setlocalversion` does not append `+` for the
+  applied Nova patches.
 - AnyKernel3 packaging is now boot-only: `dtbo.img` and `dtb.img` are removed
   from the archive and the `flash_generic dtbo` step is stripped. The upstream
   r4.1 `dtbo.img` does not match the current `spes` `dtbo` partition, so the
   installer must not flash it.
 - Added `tools/rebuild_boot.py` to rebuild a fastboot image from a user's own
   `boot` partition while preserving the ramdisk, cmdline and `os_version`.
+- The workflow skips a tag build when its release already exists and never
+  overwrites an existing release's assets.
+
+### Verified
+
+- CI: run `49743360362` on `70efa046f`, build `4.19.325-cip137-st21-perf-Kafixin-r2`.
+- `fastboot boot` and permanent `boot_a` flash on Redmi Note 11 (`spes`),
+  Android 17, active slot `_a`.
+- Root: `su -c id` → `uid=0(root)`, SELinux context `u:r:ksu:s0`; `ksud 3.0.0
+  (uapi: 6)`.
+- `KernelSU: dispatcher installed at slot 42`; no `failed to patch kernel
+  address` or panic messages.
+- Battery 100% / 30.7 °C, `/data` remains f2fs (encrypted), `boot_b` untouched.
+- `boot_a` readback matches `Kafixin-Kernel-r2-spes-boot.img` byte-for-byte
+  (`6f427915…`).
+
+### Release assets
+
+- `Kafixin-Kernel-r2-spes-boot.img` — tested boot image (`6f427915…`).
+- `Kafixin-Kernel-r2-AnyKernel3.zip` — boot-only AnyKernel3 package
+  (`b4610ed0…`).
+- `.sha256` files and `kernel-release.txt`.
 
 ## r1 — 2026-12-16
 

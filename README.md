@@ -31,7 +31,7 @@ reproducible GitHub Actions build.
 | Area | Change |
 |---|---|
 | Base | `NablaSphere/spes-kernel` `v4.19.325-cip137-r4.1` (vanilla) |
-| Root | **SukiSU Nova** `v3.0.0-r1`, kernel UAPI **6**, kprobe hooks (`CONFIG_KSU=y`); no SUSFS/NoMount in r1 |
+| Root | **SukiSU Nova** `v3.0.0-r1`, kernel UAPI **6**, kprobe hooks (`CONFIG_KSU=y`); no SUSFS/NoMount in r1/r2 |
 | 4.19 port | Compatibility header, `path_mount`/`path_umount`, fsnotify/file-operations adapters, seccomp, legacy SELinux layer, `selinux_hide`, `mount_hide`, allowlist/CPU spoof |
 | Critical fix | `phys_from_virt()` translates kernel-image block mappings on 4.19 (which has no `pmd_leaf()`), fixing `ksu_patch_text()` failures and the `init` panic |
 | Safety | Dispatcher installation is verified. If `sys_call_table[42]` cannot be patched, syscall redirection stays disabled instead of returning `-ENOSYS` to `init` |
@@ -78,7 +78,7 @@ Patch inventory and origins: [`.github/patches/README.md`](.github/patches/READM
 ### Option A — tested fastboot image
 
 The [Releases](https://github.com/Kafixin/Kafixin-Kernel/releases) page provides
-`Kafixin-Kernel-r1-spes-boot.img`, the exact image that was booted and flashed to
+`Kafixin-Kernel-r2-spes-boot.img`, the exact image that was booted and flashed to
 `boot_a` during testing. It is built from the r4.1 boot image for `spes` on
 Android 17, with only the kernel replaced.
 
@@ -88,7 +88,7 @@ ROM, use Option B or build an image from your own `boot` partition (Option C).
 1. Download the image and its `.sha256` file.
 2. Verify it:
    ```bash
-   sha256sum -c Kafixin-Kernel-r1-spes-boot.img.sha256
+   sha256sum -c Kafixin-Kernel-r2-spes-boot.img.sha256
    ```
 3. Back up the current boot partition:
    ```bash
@@ -97,11 +97,11 @@ ROM, use Option B or build an image from your own `boot` partition (Option C).
    ```
 4. Test it once without writing the partition:
    ```bash
-   fastboot boot Kafixin-Kernel-r1-spes-boot.img
+   fastboot boot Kafixin-Kernel-r2-spes-boot.img
    ```
 5. Flash it permanently:
    ```bash
-   fastboot flash boot_a Kafixin-Kernel-r1-spes-boot.img
+   fastboot flash boot_a Kafixin-Kernel-r2-spes-boot.img
    fastboot reboot
    ```
 6. Install the matching SukiSU Nova manager (kernel UAPI 6).
@@ -116,7 +116,7 @@ Keep `boot_b` untouched as a stock fallback.
 
 ### Option B — AnyKernel3 (boot-only)
 
-The r1 release archive keeps the existing ramdisk and cmdline and only replaces
+The release archive keeps the existing ramdisk and cmdline and only replaces
 the kernel. It does **not** contain `dtbo.img` or `dtb.img`, so it does not touch
 the `dtbo` partition. Flash it with a compatible kernel manager.
 
@@ -129,7 +129,7 @@ If your ROM has a different ramdisk, extract the kernel from the AnyKernel3
 archive and replace it inside your own boot image:
 
 ```bash
-unzip Kafixin-Kernel-r1-AnyKernel3.zip Image.gz
+unzip Kafixin-Kernel-r2-AnyKernel3.zip Image.gz
 python3 tools/rebuild_boot.py boot_a-backup.img Image.gz kafixin-boot.img
 fastboot boot kafixin-boot.img
 ```
@@ -163,13 +163,19 @@ reference, reproducible setup. The release checklist is documented in
 
 ## Verified
 
-- Release string: `4.19.325-cip137-st21-perf-00016-g9458e36e35ea-dirty` (r1 build)
-- Boots on Redmi Note 11 (`spes`), Android 17, active slot `_a`
-- `su -c id` → `uid=0(root)`, SELinux context `u:r:ksu:s0`
-- `KernelSU: dispatcher installed at slot 42`; no `failed to patch kernel address` errors
-- The flashed `boot_a` readback matches the built image byte-for-byte
+- **r2**: release string `4.19.325-cip137-st21-perf-Kafixin-r2`
+  - Boots on Redmi Note 11 (`spes`), Android 17, active slot `_a`
+  - `fastboot boot` and permanent `boot_a` flash; readback matches the built image
+    byte-for-byte (`6f427915…`)
+  - `su -c id` → `uid=0(root)`, SELinux context `u:r:ksu:s0`; `ksud 3.0.0 (uapi: 6)`
+  - `KernelSU: dispatcher installed at slot 42`; no `failed to patch kernel
+    address` errors or panics
+  - Battery and encrypted f2fs `/data` unaffected; `boot_b` untouched
+- **r1**: release string `4.19.325-cip137-st21-perf-00016-g9458e36e35ea-dirty`
+  - First boot and permanent flash on the same device; same root and stability
+    checks
 
-## Known limitations (r1)
+## Known limitations (r2)
 
 - No SUSFS and no NoMount in this build.
 - Kernel UAPI 6; the manager must match.
