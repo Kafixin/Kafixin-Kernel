@@ -74,29 +74,67 @@ Patch inventory and origins: [`.github/patches/README.md`](.github/patches/READM
 > partition first. This fork never formats or wipes user data and does not change
 > encryption.
 
-1. Download the AnyKernel3 archive from a successful
-   [workflow run](https://github.com/Kafixin/Kafixin-Kernel/actions/workflows/build.yml)
-   or from [Releases](https://github.com/Kafixin/Kafixin-Kernel/releases).
-2. Verify the `.sha256` next to the archive.
-3. Flash the archive with a compatible kernel flasher/recovery. AnyKernel3
-   installs the kernel into the current boot image, preserving the existing
-   ramdisk and cmdline.
-4. Reboot and install the matching SukiSU Nova manager (UAPI 6).
+### Option A — tested fastboot image
 
-For a one-shot test without touching the `boot` partition:
+The [Releases](https://github.com/Kafixin/Kafixin-Kernel/releases) page provides
+`Kafixin-Kernel-r1-spes-boot.img`, the exact image that was booted and flashed to
+`boot_a` during testing. It is built from the r4.1 boot image for `spes` on
+Android 17, with only the kernel replaced.
+
+Use this image only if your `spes` runs the same ROM/ramdisk. On a different
+ROM, use Option B or build an image from your own `boot` partition (Option C).
+
+1. Download the image and its `.sha256` file.
+2. Verify it:
+   ```bash
+   sha256sum -c Kafixin-Kernel-r1-spes-boot.img.sha256
+   ```
+3. Back up the current boot partition:
+   ```bash
+   adb shell su -c 'dd if=/dev/block/by-name/boot_a of=/sdcard/boot_a-backup.img'
+   adb pull /sdcard/boot_a-backup.img
+   ```
+4. Test it once without writing the partition:
+   ```bash
+   fastboot boot Kafixin-Kernel-r1-spes-boot.img
+   ```
+5. Flash it permanently:
+   ```bash
+   fastboot flash boot_a Kafixin-Kernel-r1-spes-boot.img
+   fastboot reboot
+   ```
+6. Install the matching SukiSU Nova manager (kernel UAPI 6).
+
+Rollback:
 
 ```bash
-fastboot boot /path/to/kernel-only-boot.img
+fastboot flash boot_a boot_a-backup.img
 ```
 
-To make the change permanent, use a boot image built for your exact ROM/ramdisk
-(for example by replacing only the kernel inside your current `boot` image), then:
+Keep `boot_b` untouched as a stock fallback.
+
+### Option B — AnyKernel3 (boot-only)
+
+The r1 release archive keeps the existing ramdisk and cmdline and only replaces
+the kernel. It does **not** contain `dtbo.img` or `dtb.img`, so it does not touch
+the `dtbo` partition. Flash it with a compatible kernel manager.
+
+> Do not use the upstream r4.1 AnyKernel3 archive on this device: it also flashes
+> `dtbo.img`, which differs from the current `dtbo` partition.
+
+### Option C — build a boot image from your own partition
+
+If your ROM has a different ramdisk, extract the kernel from the AnyKernel3
+archive and replace it inside your own boot image:
 
 ```bash
-fastboot flash boot_a /path/to/kernel-only-boot.img
+unzip Kafixin-Kernel-r1-AnyKernel3.zip Image.gz
+python3 tools/rebuild_boot.py boot_a-backup.img Image.gz kafixin-boot.img
+fastboot boot kafixin-boot.img
 ```
 
-Keep `boot_b` as a stock fallback.
+`tools/rebuild_boot.py` changes only the kernel and its size field. The header,
+ramdisk, cmdline, `os_version` and image size stay as in the base image.
 
 ## Build
 
@@ -111,6 +149,12 @@ The workflow checks out this tree, clones Nova, applies
 `.github/patches/nova-4.19*.patch` and `kernel-4.19-path_umount.patch`, builds
 with `vendor/bengal-perf_defconfig vendor/xiaomi/spes.config
 vendor/xiaomi/kafixin-nova.config`, and packages AnyKernel3.
+
+The current config (`-perf-Kafixin-r2`) disables `CONFIG_LOCALVERSION_AUTO`, so
+release kernels report a clean `4.19.325-cip137-st21-perf-Kafixin-r2` release
+string. The packaging step removes `dtbo.img`/`dtb.img` and the
+`flash_generic dtbo` line from the upstream AnyKernel3 archive, keeping the
+installer boot-only.
 
 Local builds require the same Nova checkout and patch series; the workflow is the
 reference, reproducible setup.

@@ -118,6 +118,12 @@ jobs:
           unzip -q ak3.zip -d ak3
           cp out/arch/arm64/boot/Image.gz ak3/Image.gz
           sed -i "s#^kernel.string=.*#kernel.string=Kafixin Kernel ${KVER} (fork of NablaSphere/spes-kernel r4.1) | SukiSU Nova#" ak3/anykernel.sh
+          # The upstream archive also flashes dtbo.img, which does not match the
+          # current spes dtbo partition. Keep the installer boot-only.
+          rm -f ak3/dtbo.img ak3/dtb.img
+          sed -i '/^flash_generic dtbo;[[:space:]]*$/d' ak3/anykernel.sh
+          grep -q '^flash_boot' ak3/anykernel.sh
+          ! grep -q '^flash_generic dtbo' ak3/anykernel.sh
           NAME="Kafixin-Kernel-${KVER}-SukiSU-Nova"
           (cd ak3 && zip -qr9 "../${NAME}-AnyKernel3.zip" .)
           sha256sum "${NAME}-AnyKernel3.zip" | tee "${NAME}-AnyKernel3.zip.sha256"

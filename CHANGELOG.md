@@ -3,6 +3,21 @@
 All notable changes to Kafixin Kernel are documented here. This project follows
 the upstream kernel's `4.19.325-cip137` base and its own `rN` release naming.
 
+## r2 — development
+
+### Changed
+
+- `CONFIG_LOCALVERSION` is now `-perf-Kafixin-r2` and
+  `CONFIG_LOCALVERSION_AUTO` is disabled, so `uname -r` reports a clean
+  `4.19.325-cip137-st21-perf-Kafixin-r2` instead of the SCM
+  `-00016-g<sha>-dirty` suffix.
+- AnyKernel3 packaging is now boot-only: `dtbo.img` and `dtb.img` are removed
+  from the archive and the `flash_generic dtbo` step is stripped. The upstream
+  r4.1 `dtbo.img` does not match the current `spes` `dtbo` partition, so the
+  installer must not flash it.
+- Added `tools/rebuild_boot.py` to rebuild a fastboot image from a user's own
+  `boot` partition while preserving the ramdisk, cmdline and `os_version`.
+
 ## r1 — 2026-12-16
 
 First public Kafixin build.
@@ -48,6 +63,16 @@ First public Kafixin build.
   address` errors in dmesg.
 - Permanent flash to `boot_a`; readback matches the built boot image byte-for-byte.
 - SukiSU Nova manager `v3.0.0` (versionCode 35000, UAPI 6) recognizes the kernel.
+
+### Release assets
+
+- `Kafixin-Kernel-r1-spes-boot.img` — the tested boot image (128 MiB, header v3,
+  r4.1 ramdisk/cmdline, `os_version 0x220001ab`). Intended for the tested
+  Android 17 `spes` configuration; do not flash it on another ROM.
+- `Kafixin-Kernel-r1-AnyKernel3.zip` — boot-only AnyKernel3 package. The
+  `dtbo.img`/`dtb.img` payload and the `flash_generic dtbo` step were removed so
+  the installer does not modify the `dtbo` partition.
+- `.sha256` files for both assets, plus `kernel-release.txt`.
 
 ### Notes and limitations
 
