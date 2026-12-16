@@ -1,3 +1,7 @@
+# Kafixin Kernel build workflow
+# Copyright (C) 2026 Kafixin
+# SPDX-License-Identifier: GPL-2.0-only
+
 name: Build Kafixin Kernel
 
 on:
