@@ -65,6 +65,12 @@ jobs:
           test -f drivers/kernelsu/Kconfig
           git -C KernelSU log -1 --format='Nova source: %H %ci %s'
 
+      - name: Apply 4.19 compatibility patches
+        run: |
+          set -euxo pipefail
+          git -C KernelSU apply "$GITHUB_WORKSPACE/.github/patches/nova-4.19.patch"
+          git -C KernelSU diff --stat
+
       - name: Configure kernel
         run: |
           set -euxo pipefail
@@ -73,6 +79,11 @@ jobs:
             vendor/xiaomi/spes.config \
             vendor/xiaomi/kafixin-nova.config
           grep -E '^CONFIG_(KSU|KPROBES|KRETPROBES|KALLSYMS|KALLSYMS_ALL|KSU_MANUAL_SU)=' out/.config
+
+      - name: Compile KernelSU driver (fast check)
+        run: |
+          set -euxo pipefail
+          make ARCH=arm64 LLVM=1 O=out -j"$(nproc)" drivers/kernelsu/
 
       - name: Build kernel
         run: |
