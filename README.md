@@ -1,4 +1,15 @@
-# spes-kernel
+> [!NOTE]
+> **Kafixin Kernel** is a personal fork of [`NablaSphere/spes-kernel`](https://github.com/NablaSphere/spes-kernel)
+> (Linux `4.19.325-cip137-r4.1` for Xiaomi Redmi Note 11 / `spes` / `spesn`).
+> It keeps the upstream kernel tree, device support and hardening, but uses
+> **SukiSU Nova** (`CONFIG_KSU=y` with kprobe hooks) instead of BakaSU.
+>
+> - Upstream: <https://github.com/NablaSphere/spes-kernel> — all original work belongs to its author.
+> - This fork is not affiliated with or endorsed by the upstream author.
+> - Kernel license: GPL-2.0. Build workflow: [`.github/workflows/build.yml`](.github/workflows/build.yml).
+> - Ready-to-flash builds are published under [Releases](../../releases).
+
+# Kafixin Kernel
 
 Hardened Linux `4.19-cip` kernel for the Xiaomi Redmi Note 11 / NFC (`spes` / `spesn`, Qualcomm `khaje` / SM6225).
 
