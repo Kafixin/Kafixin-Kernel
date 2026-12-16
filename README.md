@@ -1,6 +1,7 @@
 # Kafixin Kernel
 
 [![Build](https://github.com/Kafixin/Kafixin-Kernel/actions/workflows/build.yml/badge.svg?branch=kafixin)](https://github.com/Kafixin/Kafixin-Kernel/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/Kafixin/Kafixin-Kernel?label=release)](https://github.com/Kafixin/Kafixin-Kernel/releases)
 
 **Kafixin Kernel** is a maintained, source-built fork of
 [`NablaSphere/spes-kernel`](https://github.com/NablaSphere/spes-kernel) for the
@@ -157,7 +158,8 @@ string. The packaging step removes `dtbo.img`/`dtb.img` and the
 installer boot-only.
 
 Local builds require the same Nova checkout and patch series; the workflow is the
-reference, reproducible setup.
+reference, reproducible setup. The release checklist is documented in
+[`docs/release-process.md`](docs/release-process.md).
 
 ## Verified
 
