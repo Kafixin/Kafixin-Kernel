@@ -1,8 +1,14 @@
 diff --git a/kernel/Kbuild b/kernel/Kbuild
-index c0aba1f..6e3e802 100644
+index c0aba1f..c0d3db7 100644
 --- a/kernel/Kbuild
 +++ b/kernel/Kbuild
-@@ -64,7 +64,7 @@ kernelsu-objs += supercall/supercall.o
+@@ -1,4 +1,5 @@
+ kernelsu-objs := core/init.o
++kernelsu-objs += compat/kernel_compat.o
+ 
+ kernelsu-objs += feature/kernel_umount.o
+ kernelsu-objs += feature/module_blacklist.o
+@@ -64,7 +65,7 @@ kernelsu-objs += supercall/supercall.o
  
  kernelsu-objs += feature/adb_root.o
  
@@ -11,7 +17,7 @@ index c0aba1f..6e3e802 100644
  kernelsu-objs += feature/shell_su_adb_only.o
  
  kernelsu-objs += feature/uts_spoof.o
-@@ -189,6 +189,9 @@ CURL_BIN := /usr/bin/env PATH="$$PATH":/usr/bin:/usr/local/bin curl
+@@ -189,6 +190,9 @@ CURL_BIN := /usr/bin/env PATH="$$PATH":/usr/bin:/usr/local/bin curl
  KSU_SRC := $(if $(filter $(srctree),$(src)),$(src),$(srctree)/$(src))
  KSU_SRC := $(if $(wildcard $(KSU_SRC)/../.git),$(KSU_SRC),$(MDIR))
  
@@ -21,6 +27,51 @@ index c0aba1f..6e3e802 100644
  git_short_sha    = $(shell cd $(KSU_SRC) && $(GIT_BIN) rev-parse --short=8 HEAD 2>/dev/null)
  # CI checks out a detached commit, where `rev-parse --abbrev-ref HEAD` reports
  # the literal "HEAD". Fall back to the ref the runner was triggered for, then to
+diff --git a/kernel/compat/kernel_compat.c b/kernel/compat/kernel_compat.c
+new file mode 100644
+index 0000000..89cb578
+--- /dev/null
++++ b/kernel/compat/kernel_compat.c
+@@ -0,0 +1,39 @@
++#include <linux/version.h>
++
++#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 9, 0)
++
++#include <linux/err.h>
++#include <linux/errno.h>
++#include <linux/fs.h>
++#include <linux/mount.h>
++#include <linux/string.h>
++#include <linux/uaccess.h>
++
++/*
++ * path_mount() was introduced in 5.9. Provide a path-based shim for older
++ * kernels, where do_mount() still takes a user-space directory name.
++ */
++extern long do_mount(const char *dev_name, const char __user *dir_name, const char *type_page, unsigned long flags,
++                     void *data_page);
++
++__weak int path_mount(const char *dev_name, struct path *path, const char *type_page, unsigned long flags,
++                      void *data_page)
++{
++    char buf[384] = { 0 };
++    mm_segment_t old_fs;
++    char *realpath;
++    long ret;
++
++    realpath = d_path(path, buf, sizeof(buf) - 1);
++    if (IS_ERR(realpath))
++        return PTR_ERR(realpath);
++
++    old_fs = get_fs();
++    set_fs(KERNEL_DS);
++    ret = do_mount(dev_name, (const char __user *)realpath, type_page, flags, data_page);
++    set_fs(old_fs);
++
++    return ret;
++}
++
++#endif
 diff --git a/kernel/compat/kernel_compat.h b/kernel/compat/kernel_compat.h
 new file mode 100644
 index 0000000..d344f91
