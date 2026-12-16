@@ -1,0 +1,131 @@
+name: Build Kafixin Kernel
+
+on:
+  workflow_dispatch:
+    inputs:
+      nova_ref:
+        description: "SukiSU Nova branch/tag to integrate"
+        required: true
+        default: "v3.0.0-r1"
+      create_release:
+        description: "Create a GitHub release with the built AnyKernel3 zip"
+        type: boolean
+        default: false
+  push:
+    tags:
+      - "kafixin-*"
+
+permissions:
+  contents: write
+
+env:
+  NOVA_PRIMARY: "https://git.zako.shirkneko.top:20004/shirkneko/SukiSU"
+  NOVA_FALLBACK: "https://github.com/SukiSU-Nova/SukiSU-Nova"
+  UPSTREAM_AK3: "https://github.com/NablaSphere/spes-kernel/releases/download/v4.19.325-cip137-r4.1/spes-kernel-4.19.325-cip137-r4.1-vanilla-AnyKernel3.zip"
+
+jobs:
+  build:
+    name: Kafixin Kernel (SukiSU Nova)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison flex libssl-dev libelf-dev libncurses-dev \
+            cpio rsync zip unzip xz-utils python3 clang lld llvm
+
+      - name: Show toolchain
+        run: |
+          clang --version
+          ld.lld --version
+
+      - name: Integrate SukiSU Nova
+        env:
+          NOVA_REF: ${{ inputs.nova_ref || 'v3.0.0-r1' }}
+        run: |
+          set -euxo pipefail
+          rm -rf KernelSU
+          if ! git clone --depth 1 --branch "$NOVA_REF" "$NOVA_PRIMARY" KernelSU; then
+            echo "::warning::Primary Nova repository unavailable, falling back to GitHub mirror"
+            git clone --depth 1 "$NOVA_FALLBACK" KernelSU
+            git -C KernelSU fetch --depth 1 origin "refs/tags/${NOVA_REF}:refs/tags/${NOVA_REF}" || true
+            git -C KernelSU checkout "$NOVA_REF"
+          fi
+          ln -sfn ../KernelSU/kernel drivers/kernelsu
+          grep -q 'kernelsu' drivers/Makefile || echo 'obj-$(CONFIG_KSU) += kernelsu/' >> drivers/Makefile
+          grep -q 'drivers/kernelsu/Kconfig' drivers/Kconfig || sed -i '$ i source "drivers/kernelsu/Kconfig"' drivers/Kconfig
+          test -f drivers/kernelsu/Kconfig
+          git -C KernelSU log -1 --format='Nova source: %H %ci %s'
+
+      - name: Configure kernel
+        run: |
+          set -euxo pipefail
+          make ARCH=arm64 LLVM=1 O=out \
+            vendor/bengal-perf_defconfig \
+            vendor/xiaomi/spes.config \
+            vendor/xiaomi/kafixin-nova.config
+          grep -E '^CONFIG_(KSU|KPROBES|KRETPROBES|KALLSYMS|KALLSYMS_ALL|KSU_MANUAL_SU)=' out/.config
+
+      - name: Build kernel
+        run: |
+          set -euxo pipefail
+          make ARCH=arm64 LLVM=1 O=out -j"$(nproc)" Image.gz
+          test -s out/arch/arm64/boot/Image.gz
+          make -s ARCH=arm64 LLVM=1 O=out kernelrelease > kernel-release.txt
+          cat kernel-release.txt
+          ls -lh out/arch/arm64/boot/Image.gz
+
+      - name: Package AnyKernel3
+        run: |
+          set -euxo pipefail
+          KVER="$(cat kernel-release.txt)"
+          curl -fL --retry 3 -o ak3.zip "$UPSTREAM_AK3"
+          rm -rf ak3 && mkdir ak3
+          unzip -q ak3.zip -d ak3
+          cp out/arch/arm64/boot/Image.gz ak3/Image.gz
+          sed -i "s#^kernel.string=.*#kernel.string=Kafixin Kernel ${KVER} (fork of NablaSphere/spes-kernel r4.1) | SukiSU Nova#" ak3/anykernel.sh
+          NAME="Kafixin-Kernel-${KVER}-SukiSU-Nova"
+          (cd ak3 && zip -qr9 "../${NAME}-AnyKernel3.zip" .)
+          sha256sum "${NAME}-AnyKernel3.zip" | tee "${NAME}-AnyKernel3.zip.sha256"
+          echo "ZIP_NAME=${NAME}-AnyKernel3.zip" >> "$GITHUB_ENV"
+          grep '^kernel.string=' ak3/anykernel.sh
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ZIP_NAME }}
+          path: |
+            ${{ env.ZIP_NAME }}
+            ${{ env.ZIP_NAME }}.sha256
+            kernel-release.txt
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/') || inputs.create_release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euxo pipefail
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="kafixin-build-${GITHUB_RUN_NUMBER}"
+          fi
+          gh release create "$TAG" "$ZIP_NAME" "$ZIP_NAME.sha256" \
+            --title "Kafixin Kernel ${TAG}" \
+            --notes "Kafixin Kernel — a fork of [NablaSphere/spes-kernel](https://github.com/NablaSphere/spes-kernel) (r4.1, Linux 4.19.325-cip137) rebuilt with SukiSU Nova.
+
+          - Kernel source: this repository, branch \`kafixin\`
+          - Root solution: SukiSU Nova, kprobe hooks (\`CONFIG_KSU=y\`, \`CONFIG_KPROBES=y\`)
+          - AnyKernel3 payload and device trees: upstream r4.1 release
+          - Not affiliated with the upstream author; all original work belongs to NablaSphere and the respective projects.
+
+          Flash at your own risk. Back up \`boot\` and \`dtbo\` first." \
+            --latest=false
