@@ -1,0 +1,49 @@
+diff --git a/kernel/hook/arm64/patch_memory.c b/kernel/hook/arm64/patch_memory.c
+index fdbb5dea..c8c857e6 100644
+--- a/kernel/hook/arm64/patch_memory.c
++++ b/kernel/hook/arm64/patch_memory.c
+@@ -11,7 +11,9 @@
+ #include "linux/gfp.h" // IWYU pragma: keep
+ #include "linux/uaccess.h"
+ #include "linux/stop_machine.h"
++#include "linux/version.h"
+ #include "asm/cacheflush.h"
++#include "asm/sections.h"
+ #include "asm-generic/fixmap.h"
+ 
+ // https://github.com/fuqiuluo/ovo/blob/f7da411458e87d32438dc14fce5a3313ed0c967e/ovo/mmuhack.c#L21
+@@ -31,6 +33,16 @@ unsigned long phys_from_virt(unsigned long addr, int *err)
+ 
+     *err = 0;
+ 
++#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 0)
++    /*
++     * 4.19 has no pmd_leaf()/pud_leaf(), so the walk below cannot decode the
++     * block mappings used for the kernel image. Image addresses are covered
++     * by kimage_voffset, translate them directly instead.
++     */
++    if (addr >= (unsigned long)_text && addr < (unsigned long)_end)
++        return __pa_symbol(addr);
++#endif
++
+     pgd = pgd_offset(mm, addr);
+     if (pgd_none(*pgd) || pgd_bad(*pgd))
+         goto fail;
+diff --git a/kernel/hook/arm64/syscall_hook.c b/kernel/hook/arm64/syscall_hook.c
+index f8d052c3..7525bceb 100644
+--- a/kernel/hook/arm64/syscall_hook.c
++++ b/kernel/hook/arm64/syscall_hook.c
+@@ -215,8 +215,12 @@ void __init ksu_syscall_hook_init(void)
+         return;
+     }
+ 
++    ksu_syscall_table_hook(ni_slot, (syscall_fn_t)ksu_syscall_dispatcher, NULL);
++    if (READ_ONCE(ksu_syscall_table[ni_slot]) != (syscall_fn_t)ksu_syscall_dispatcher) {
++        pr_err("failed to install dispatcher at slot %d, disabling syscall hooks\n", ni_slot);
++        return;
++    }
+     ksu_dispatcher_nr = ni_slot;
+-    ksu_syscall_table_hook(ksu_dispatcher_nr, (syscall_fn_t)ksu_syscall_dispatcher, NULL);
+     pr_info("dispatcher installed at slot %d\n", ksu_dispatcher_nr);
+ }
+ 
