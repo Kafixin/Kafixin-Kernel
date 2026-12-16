@@ -73,6 +73,12 @@ jobs:
           done
           git -C KernelSU diff --stat
 
+      - name: Backport path_umount for 4.19
+        run: |
+          set -euxo pipefail
+          git apply "$GITHUB_WORKSPACE/.github/patches/kernel-4.19-path_umount.patch"
+          grep -n '^int path_umount' fs/namespace.c
+
       - name: Configure kernel
         run: |
           set -euxo pipefail
